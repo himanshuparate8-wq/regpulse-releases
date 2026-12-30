@@ -9,6 +9,7 @@ import type {
   ReleaseItem,
   ReleaseStatus,
   RiskMatrix,
+  SavedSearchFilter,
 } from '../types';
 import { calculateRpn, getRiskLevel } from '../utils/risk';
 import { downloadJson, type CsvExportResult } from '../utils/csv';
@@ -43,6 +44,27 @@ function dedupeById<T extends { id: string }>(items: T[]): { unique: T[]; skippe
     unique.push(item);
   }
   return { unique, skipped };
+}
+
+function sanitizeStringList(value: unknown, maxLen?: number): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string' || !item.trim() || seen.has(item)) continue;
+    seen.add(item);
+    out.push(item);
+    if (maxLen && out.length >= maxLen) break;
+  }
+  return out;
+}
+
+function sanitizeSavedSearches(value: unknown): SavedSearchFilter[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (entry): entry is SavedSearchFilter =>
+      hasValidId(entry) && typeof (entry as { name?: unknown }).name === 'string',
+  );
 }
 
 function parseBackupPayload(rawJson: string): { data?: AppState; error?: string } {
@@ -81,6 +103,9 @@ function parseBackupPayload(rawJson: string): { data?: AppState; error?: string 
         typeof obj.currentUser === 'string' && obj.currentUser.trim()
           ? obj.currentUser
           : INITIAL_STATE.currentUser,
+      bookmarkedReleaseIds: sanitizeStringList(obj.bookmarkedReleaseIds),
+      savedSearches: sanitizeSavedSearches(obj.savedSearches),
+      recentReleaseIds: sanitizeStringList(obj.recentReleaseIds, 8),
     },
   };
 }
@@ -119,6 +144,9 @@ function loadInitialState(): LoadedState {
           typeof parsed.currentUser === 'string' && parsed.currentUser.trim()
             ? parsed.currentUser
             : INITIAL_STATE.currentUser,
+        bookmarkedReleaseIds: sanitizeStringList(parsed.bookmarkedReleaseIds),
+        savedSearches: sanitizeSavedSearches(parsed.savedSearches),
+        recentReleaseIds: sanitizeStringList(parsed.recentReleaseIds, 8),
       },
       storageWarning: null,
       blockAutosave: false,
@@ -693,6 +721,25 @@ export function useAppState() {
         assessments,
         auditLog: [logEntry, ...auditLog],
         currentUser: mode === 'replace' ? incoming.currentUser : current.currentUser,
+        bookmarkedReleaseIds:
+          mode === 'replace'
+            ? sanitizeStringList(incoming.bookmarkedReleaseIds)
+            : sanitizeStringList([
+                ...(current.bookmarkedReleaseIds ?? []),
+                ...(incoming.bookmarkedReleaseIds ?? []),
+              ]),
+        savedSearches:
+          mode === 'replace'
+            ? dedupeById(incoming.savedSearches ?? []).unique
+            : dedupeById([...(current.savedSearches ?? []), ...(incoming.savedSearches ?? [])])
+                .unique,
+        recentReleaseIds:
+          mode === 'replace'
+            ? sanitizeStringList(incoming.recentReleaseIds, 8)
+            : sanitizeStringList(
+                [...(current.recentReleaseIds ?? []), ...(incoming.recentReleaseIds ?? [])],
+                8,
+              ),
       };
       stateRef.current = nextState;
       persistNow(nextState);
@@ -701,6 +748,53 @@ export function useAppState() {
     },
     [persistNow],
   );
+
+  const toggleReleaseBookmark = useCallback((releaseId: string) => {
+    setState((prev) => {
+      const current = prev.bookmarkedReleaseIds ?? [];
+      const exists = current.includes(releaseId);
+      const bookmarkedReleaseIds = exists
+        ? current.filter((id) => id !== releaseId)
+        : [releaseId, ...current];
+      return { ...prev, bookmarkedReleaseIds };
+    });
+  }, []);
+
+  const recordRecentRelease = useCallback((releaseId: string) => {
+    setState((prev) => {
+      const current = prev.recentReleaseIds ?? [];
+      if (current[0] === releaseId) return prev;
+      const recentReleaseIds = [releaseId, ...current.filter((id) => id !== releaseId)].slice(0, 8);
+      return { ...prev, recentReleaseIds };
+    });
+  }, []);
+
+  const saveSearch = useCallback(
+    (name: string, filter: Omit<SavedSearchFilter, 'id' | 'name' | 'createdAt'>): string => {
+      const trimmed = name.trim();
+      if (!trimmed) return '';
+      const id = makeUniqueStamp('SRCH');
+      const entry: SavedSearchFilter = {
+        ...filter,
+        id,
+        name: trimmed,
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        savedSearches: [entry, ...(prev.savedSearches ?? [])],
+      }));
+      return id;
+    },
+    [],
+  );
+
+  const deleteSavedSearch = useCallback((searchId: string) => {
+    setState((prev) => ({
+      ...prev,
+      savedSearches: (prev.savedSearches ?? []).filter((s) => s.id !== searchId),
+    }));
+  }, []);
 
   return {
     state,
@@ -718,5 +812,9 @@ export function useAppState() {
     resetDemoData,
     exportBackup,
     importBackup,
+    toggleReleaseBookmark,
+    recordRecentRelease,
+    saveSearch,
+    deleteSavedSearch,
   };
 }

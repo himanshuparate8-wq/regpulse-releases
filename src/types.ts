@@ -4,6 +4,13 @@ export type ImpactLevel = 'Low' | 'Medium' | 'High' | 'Critical';
 
 export type ReleaseStatus = 'New' | 'In Review' | 'Assessed' | 'Archived';
 
+export type ProductLifecycle =
+  | 'Development'
+  | 'Validation'
+  | 'Production'
+  | 'Post-Market'
+  | 'Deprecated';
+
 export type ChangeCategory = 'Major' | 'Minor' | 'Administrative' | 'Emergency';
 
 export type ChangeStatus = 'Draft' | 'Under Review' | 'Approved' | 'Deferred' | 'Closed';
@@ -21,6 +28,26 @@ export interface ReleaseItem {
   summary: string;
   affectedModules: string[];
   sourceRef: string;
+  country?: string;
+  topic?: string;
+  lifecycle?: ProductLifecycle;
+}
+
+export interface SavedSearchFilter {
+  id: string;
+  name: string;
+  query: string;
+  channel: 'All' | ReleaseItem['channel'];
+  status: 'All' | ReleaseStatus;
+  authority: string;
+  country: string;
+  topic: string;
+  lifecycle: 'All' | ProductLifecycle;
+  impact: 'All' | ImpactLevel;
+  dateFrom: string;
+  dateTo: string;
+  bookmarkedOnly: boolean;
+  createdAt: string;
 }
 
 export interface ActionItem {
@@ -83,4 +110,7 @@ export interface AppState {
   assessments: ChangeControlAssessment[];
   auditLog: AuditEvent[];
   currentUser: string;
+  bookmarkedReleaseIds?: string[];
+  savedSearches?: SavedSearchFilter[];
+  recentReleaseIds?: string[];
 }

@@ -116,6 +116,10 @@ export default function App() {
     resetDemoData,
     exportBackup,
     importBackup,
+    toggleReleaseBookmark,
+    recordRecentRelease,
+    saveSearch,
+    deleteSavedSearch,
   } = useAppState();
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -469,12 +473,19 @@ export default function App() {
                 <ReleasesView
                   releases={state.releases}
                   assessments={state.assessments}
+                  bookmarkedIds={state.bookmarkedReleaseIds ?? []}
+                  savedSearches={state.savedSearches ?? []}
+                  recentReleaseIds={state.recentReleaseIds ?? []}
                   selectedId={selectedReleaseId}
                   onSelectId={setSelectedReleaseId}
                   showAddModal={addReleaseOpen}
                   onShowAddModalChange={setAddReleaseOpen}
                   onUpdateReleaseStatus={updateReleaseStatus}
                   onAddRelease={addRelease}
+                  onToggleBookmark={toggleReleaseBookmark}
+                  onRecordRecent={recordRecentRelease}
+                  onSaveSearch={saveSearch}
+                  onDeleteSavedSearch={deleteSavedSearch}
                   onStartAssessmentFromRelease={handleStartFromRelease}
                   onOpenAssessment={handleOpenAssessment}
                   onToast={showToast}

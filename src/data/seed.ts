@@ -37,6 +37,9 @@ export const INITIAL_STATE: AppState = {
         'Replaces local clock fallback with monotonic server-anchored timestamps when field inspectors sign off checklists offline. Requires updated migration verification on Android 13–15 devices.',
       affectedModules: ['Offline Sync Storage', 'Audit Log Service', 'RegPulse Android Client'],
       sourceRef: 'github.com/himanshuparate8-wq/regpulse-releases/v4.3.0',
+      country: 'Global',
+      topic: 'Software Release',
+      lifecycle: 'Production',
     },
     {
       id: 'REL-2026-13',
@@ -52,6 +55,9 @@ export const INITIAL_STATE: AppState = {
         'Updated audit inspection guidance mandates immutable export packages containing change control approvals, reviewer rationale, and RPN revision history for every GxP-relevant system change.',
       affectedModules: ['Audit Log Service', 'Document Control Vault', 'Identity & SSO Gateway'],
       sourceRef: 'FDA-2026-D-1142',
+      country: 'United States',
+      topic: 'Data Integrity & Audit',
+      lifecycle: 'Validation',
     },
     {
       id: 'REL-2026-12',
@@ -67,6 +73,9 @@ export const INITIAL_STATE: AppState = {
         'Intermediate CA rotation occurs in Q1 2027. Client apps running builds older than v4.2.4 risk sync failure unless backup pin hashes are shipped ahead of cutover.',
       affectedModules: ['RegPulse Android Client', 'Release Distribution API'],
       sourceRef: 'SEC-BULLETIN-2026-09',
+      country: 'Global',
+      topic: 'Cybersecurity',
+      lifecycle: 'Production',
     },
     {
       id: 'REL-2026-11',
@@ -82,6 +91,9 @@ export const INITIAL_STATE: AppState = {
         'Encourages proportional quality risk assessment separating administrative copy edits from validated functional changes using transparent severity, likelihood, and detectability criteria.',
       affectedModules: ['Document Control Vault', 'Quality Assurance Workflows'],
       sourceRef: 'EMA/CHMP/ICH/Q10-2026',
+      country: 'European Union',
+      topic: 'Risk Management',
+      lifecycle: 'Development',
     },
     {
       id: 'REL-2026-10',
@@ -97,6 +109,9 @@ export const INITIAL_STATE: AppState = {
         'Trims bundled font weights and optimizes RecyclerView diffing on large regulatory feed payloads. Cuts median launch time by 31% on mid-range field tablets.',
       affectedModules: ['RegPulse Android Client'],
       sourceRef: 'github.com/himanshuparate8-wq/regpulse-releases/v4.2.3',
+      country: 'Global',
+      topic: 'Software Release',
+      lifecycle: 'Production',
     },
     {
       id: 'REL-2026-09',
@@ -112,6 +127,9 @@ export const INITIAL_STATE: AppState = {
         'Emergency change controls must document automated rollback verification steps, owner escalation contacts, and post-incident review deadlines within 72 hours of deployment.',
       affectedModules: ['Release Distribution API', 'Notification Engine'],
       sourceRef: 'SOP-CC-018 Rev 4.0',
+      country: 'India',
+      topic: 'Quality & SOP',
+      lifecycle: 'Post-Market',
     },
     {
       id: 'REL-2026-08',
@@ -127,6 +145,9 @@ export const INITIAL_STATE: AppState = {
         'Requires checksum headers and export actor metadata on CSV/PDF compliance exports pulled from desktop and mobile terminals.',
       affectedModules: ['Audit Log Service', 'Document Control Vault'],
       sourceRef: 'ISO/IEC 27001 Annex A.8.15',
+      country: 'Global',
+      topic: 'Cybersecurity',
+      lifecycle: 'Validation',
     },
     {
       id: 'REL-2026-07',
@@ -142,6 +163,9 @@ export const INITIAL_STATE: AppState = {
         'Consolidated high-frequency webhook notifications into 15-minute digest windows to reduce background wake locks and alert fatigue.',
       affectedModules: ['Notification Engine', 'RegPulse Android Client'],
       sourceRef: 'github.com/himanshuparate8-wq/regpulse-releases/v4.2.1',
+      country: 'Global',
+      topic: 'Software Release',
+      lifecycle: 'Deprecated',
     },
   ],
   assessments: [
