@@ -1,8 +1,9 @@
-import { memo, useMemo, useState } from 'react';
-import { Download, RotateCcw, Search } from 'lucide-react';
+import { memo, useMemo, useRef, useState } from 'react';
+import { Download, RotateCcw, Search, Upload } from 'lucide-react';
 import type { AuditEvent } from '../types';
+import type { BackupImportResult } from '../hooks/useAppState';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { downloadCsv } from '../utils/csv';
+import { downloadCsv, type CsvExportResult } from '../utils/csv';
 import { formatDateTime } from '../utils/risk';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
@@ -12,6 +13,8 @@ interface HistoryViewProps {
   confirmResetOpen: boolean;
   onConfirmResetOpenChange: (open: boolean) => void;
   onResetDemoData: () => void;
+  onExportBackup: () => CsvExportResult;
+  onImportBackup: (rawJson: string, mode: 'merge' | 'replace') => BackupImportResult;
   onOpenAssessment: (id: string) => void;
   onToast: (msg: string, tone?: 'success' | 'error') => void;
 }
@@ -70,13 +73,20 @@ export function HistoryView({
   confirmResetOpen,
   onConfirmResetOpenChange,
   onResetDemoData,
+  onExportBackup,
+  onImportBackup,
   onOpenAssessment,
   onToast,
 }: HistoryViewProps) {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 120);
   const [entityFilter, setEntityFilter] = useState<'All' | AuditEvent['entityType']>('All');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [pendingBackup, setPendingBackup] = useState<{ name: string; content: string } | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const assessmentIdSet = useMemo(
     () => new Set(existingAssessmentIds),
@@ -87,6 +97,9 @@ export function HistoryView({
     const q = debouncedQuery.trim().toLowerCase();
     return auditLog.filter((ev) => {
       if (entityFilter !== 'All' && ev.entityType !== entityFilter) return false;
+      const dayKey = ev.timestamp.slice(0, 10);
+      if (dateFrom && dayKey < dateFrom) return false;
+      if (dateTo && dayKey > dateTo) return false;
       if (!q) return true;
       return (
         ev.id.toLowerCase().includes(q) ||
@@ -96,18 +109,20 @@ export function HistoryView({
         ev.details.toLowerCase().includes(q)
       );
     });
-  }, [auditLog, entityFilter, debouncedQuery]);
+  }, [auditLog, entityFilter, dateFrom, dateTo, debouncedQuery]);
 
   const visibleEvents = useMemo(
     () => filtered.slice(0, visibleCount),
     [filtered, visibleCount],
   );
 
-  const hasFilters = Boolean(query || entityFilter !== 'All');
+  const hasFilters = Boolean(query || entityFilter !== 'All' || dateFrom || dateTo);
 
   const resetFilters = () => {
     setQuery('');
     setEntityFilter('All');
+    setDateFrom('');
+    setDateTo('');
     setVisibleCount(PAGE_SIZE);
   };
 
@@ -129,6 +144,43 @@ export function HistoryView({
       onToast(`Exported ${filtered.length} audit entries`);
     } else {
       onToast(result.error ?? 'CSV export failed', 'error');
+    }
+  };
+
+  const handleBackupExport = () => {
+    const result = onExportBackup();
+    if (result.ok) {
+      onToast('JSON backup exported');
+    } else {
+      onToast(result.error ?? 'Backup export failed', 'error');
+    }
+  };
+
+  const handleBackupFileChange = async (file: File | undefined) => {
+    setBackupError(null);
+    if (!file) return;
+    try {
+      const content = await file.text();
+      setPendingBackup({ name: file.name, content });
+    } catch {
+      setPendingBackup(null);
+      setBackupError('Unable to read the selected backup file.');
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleApplyBackup = (mode: 'merge' | 'replace') => {
+    if (!pendingBackup) return;
+    const result = onImportBackup(pendingBackup.content, mode);
+    if (result.ok) {
+      setPendingBackup(null);
+      setBackupError(null);
+      onToast(result.summary ?? 'Backup restored');
+    } else {
+      setBackupError(result.error ?? 'Backup restore failed');
+      onToast(result.error ?? 'Backup restore failed', 'error');
     }
   };
 
@@ -178,7 +230,7 @@ export function HistoryView({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center shrink-0">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center shrink-0">
           <button
             type="button"
             onClick={handleExport}
@@ -189,6 +241,32 @@ export function HistoryView({
           </button>
           <button
             type="button"
+            onClick={handleBackupExport}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Backup JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Restore JSON
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            aria-label="Select RegPulse JSON backup file"
+            className="sr-only"
+            onChange={(e) => {
+              void handleBackupFileChange(e.target.files?.[0]);
+            }}
+          />
+          <button
+            type="button"
             onClick={() => onConfirmResetOpenChange(true)}
             className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
@@ -197,6 +275,92 @@ export function HistoryView({
           </button>
         </div>
       </div>
+
+      {/* Compact date range filter row */}
+      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:gap-3">
+        <span className="text-xs font-medium text-slate-600 whitespace-nowrap">Date range</span>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="audit-date-from" className="text-xs text-slate-500">
+              From
+            </label>
+            <input
+              id="audit-date-from"
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setVisibleCount(PAGE_SIZE);
+              }}
+              className="h-11 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-auto"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="audit-date-to" className="text-xs text-slate-500">
+              To
+            </label>
+            <input
+              id="audit-date-to"
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setVisibleCount(PAGE_SIZE);
+              }}
+              className="h-11 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-auto"
+            />
+          </div>
+        </div>
+      </div>
+
+      {backupError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"
+        >
+          {backupError}
+        </div>
+      )}
+
+      {pendingBackup && (
+        <div
+          role="region"
+          aria-label="Restore backup options"
+          className="flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50/70 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-xs text-slate-800">
+            Ready to restore <strong className="font-semibold">{pendingBackup.name}</strong>. Merge skips duplicate IDs; Replace overwrites current workspace data.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleApplyBackup('merge')}
+              className="min-h-[44px] rounded-md bg-[#1D4ED8] px-3.5 text-xs font-medium text-white hover:bg-[#1E40AF]"
+            >
+              Merge (skip duplicates)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleApplyBackup('replace')}
+              className="min-h-[44px] rounded-md border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+            >
+              Replace all
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPendingBackup(null);
+                setBackupError(null);
+              }}
+              className="min-h-[44px] rounded-md px-3 text-xs font-medium text-slate-600 hover:text-slate-900"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs text-slate-500 tabular-nums sm:px-5">

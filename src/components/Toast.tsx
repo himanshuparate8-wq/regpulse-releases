@@ -20,8 +20,7 @@ export function Toast({ message, tone = 'success', onDismiss }: ToastProps) {
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       aria-live={tone === 'error' ? 'assertive' : 'polite'}
-      style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
-      className="animate-modal-in fixed left-4 right-4 z-[70] flex items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 pl-4 pr-1.5 py-1.5 text-sm font-medium text-white shadow-lg sm:left-auto sm:right-5 sm:max-w-md"
+      className="animate-modal-in fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 right-4 z-[70] flex items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 pl-4 pr-1.5 py-1.5 text-sm font-medium text-white shadow-lg sm:left-auto sm:right-5 sm:max-w-md lg:bottom-5"
     >
       <div className="flex min-w-0 items-center gap-2.5 py-1.5">
         {tone === 'error' ? (

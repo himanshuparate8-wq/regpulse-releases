@@ -1,4 +1,4 @@
-export type TabId = 'overview' | 'releases' | 'change-control' | 'history';
+export type TabId = 'overview' | 'releases' | 'change-control' | 'calendar' | 'history';
 
 export type ImpactLevel = 'Low' | 'Medium' | 'High' | 'Critical';
 

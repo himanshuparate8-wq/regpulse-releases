@@ -73,3 +73,124 @@
     animation: none;
   }
 }
+
+/* Lightweight dark theme overrides — preserves high contrast across all views without duplicating classes in every component */
+html.dark {
+  color-scheme: dark;
+  color: #E2E8F0;
+  background-color: #0B1120;
+}
+
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-slate-50 {
+  background-color: #0B1120;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95 {
+  background-color: #111827;
+}
+
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-100 {
+  background-color: #1E293B;
+}
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: #1E293B;
+}
+
+html.dark .bg-blue-50\/70,
+html.dark .bg-blue-50\/40,
+html.dark .bg-\[\#EFF6FF\] {
+  background-color: rgba(29, 78, 216, 0.2);
+}
+
+html.dark .bg-amber-50 {
+  background-color: rgba(180, 83, 9, 0.2);
+}
+
+html.dark .bg-red-50 {
+  background-color: rgba(185, 28, 28, 0.2);
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200 {
+  border-color: #1F2937;
+}
+
+html.dark .border-slate-300 {
+  border-color: #334155;
+}
+
+html.dark .border-blue-200,
+html.dark .border-blue-300 {
+  border-color: rgba(96, 165, 250, 0.4);
+}
+
+html.dark .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+html.dark .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+html.dark .divide-slate-100 > :not(:first-child),
+html.dark .divide-slate-200 > :not(:first-child) {
+  border-color: #1F2937;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #F1F5F9;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #CBD5E1;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94A3B8;
+}
+
+html.dark .text-\[\#1D4ED8\] {
+  color: #60A5FA;
+}
+
+html.dark .text-\[\#15803D\] {
+  color: #4ADE80;
+}
+
+html.dark .text-\[\#B45309\],
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #FBBF24;
+}
+
+html.dark .text-\[\#B91C1C\],
+html.dark .text-red-800 {
+  color: #F87171;
+}
+
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-slate-800:hover {
+  color: #FFFFFF;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #F1F5F9;
+  background-color: #0F172A;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748B;
+}

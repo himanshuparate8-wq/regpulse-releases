@@ -11,8 +11,79 @@ import type {
   RiskMatrix,
 } from '../types';
 import { calculateRpn, getRiskLevel } from '../utils/risk';
+import { downloadJson, type CsvExportResult } from '../utils/csv';
 
 const STORAGE_KEY = 'regpulse_workspace_v1';
+
+export interface BackupImportResult {
+  ok: boolean;
+  summary?: string;
+  error?: string;
+}
+
+function hasValidId(value: unknown): value is { id: string } {
+  return (
+    Boolean(value) &&
+    typeof value === 'object' &&
+    typeof (value as { id?: unknown }).id === 'string' &&
+    (value as { id: string }).id.trim().length > 0
+  );
+}
+
+function dedupeById<T extends { id: string }>(items: T[]): { unique: T[]; skipped: number } {
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  let skipped = 0;
+  for (const item of items) {
+    if (seen.has(item.id)) {
+      skipped += 1;
+      continue;
+    }
+    seen.add(item.id);
+    unique.push(item);
+  }
+  return { unique, skipped };
+}
+
+function parseBackupPayload(rawJson: string): { data?: AppState; error?: string } {
+  if (!rawJson.trim()) return { error: 'Backup file is empty.' };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return { error: 'Backup file is not valid JSON.' };
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    return { error: 'Backup file must contain a JSON object.' };
+  }
+  const wrapper = parsed as { schema?: unknown; data?: unknown };
+  const candidate =
+    wrapper.data && typeof wrapper.data === 'object' ? wrapper.data : parsed;
+  const obj = candidate as Partial<AppState>;
+  if (!Array.isArray(obj.releases) || !Array.isArray(obj.assessments) || !Array.isArray(obj.auditLog)) {
+    return {
+      error: 'Backup is missing required releases, assessments, or auditLog arrays.',
+    };
+  }
+  if (
+    !obj.releases.every(hasValidId) ||
+    !obj.assessments.every(hasValidId) ||
+    !obj.auditLog.every(hasValidId)
+  ) {
+    return { error: 'One or more backup records are missing a valid id.' };
+  }
+  return {
+    data: {
+      releases: obj.releases,
+      assessments: obj.assessments,
+      auditLog: obj.auditLog,
+      currentUser:
+        typeof obj.currentUser === 'string' && obj.currentUser.trim()
+          ? obj.currentUser
+          : INITIAL_STATE.currentUser,
+    },
+  };
+}
 
 interface LoadedState {
   state: AppState;
@@ -553,6 +624,84 @@ export function useAppState() {
     setState(nextState);
   }, []);
 
+  const exportBackup = useCallback((): CsvExportResult => {
+    const filename = `regpulse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    return downloadJson(filename, {
+      schema: STORAGE_KEY,
+      exportedAt: new Date().toISOString(),
+      data: stateRef.current,
+    });
+  }, []);
+
+  const importBackup = useCallback(
+    (rawJson: string, mode: 'merge' | 'replace'): BackupImportResult => {
+      const parsed = parseBackupPayload(rawJson);
+      if (!parsed.data) {
+        return { ok: false, error: parsed.error ?? 'Invalid backup file.' };
+      }
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+
+      const incoming = parsed.data;
+      const current = stateRef.current;
+      let releases: ReleaseItem[];
+      let assessments: ChangeControlAssessment[];
+      let auditLog: AuditEvent[];
+      let summary: string;
+
+      if (mode === 'replace') {
+        const rel = dedupeById(incoming.releases);
+        const cc = dedupeById(incoming.assessments);
+        const log = dedupeById(incoming.auditLog);
+        releases = rel.unique;
+        assessments = cc.unique;
+        auditLog = [...log.unique].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+        const dupes = rel.skipped + cc.skipped + log.skipped;
+        summary = `Restored ${releases.length} releases, ${assessments.length} assessments, and ${auditLog.length} audit events${dupes > 0 ? ` (${dupes} duplicates removed)` : ''}.`;
+        blockAutosaveRef.current = false;
+        setStorageWarning(null);
+      } else {
+        const rel = dedupeById([...current.releases, ...incoming.releases]);
+        const cc = dedupeById([...current.assessments, ...incoming.assessments]);
+        const log = dedupeById([...current.auditLog, ...incoming.auditLog]);
+        const addedRel = rel.unique.length - current.releases.length;
+        const addedCc = cc.unique.length - current.assessments.length;
+        const addedLog = log.unique.length - current.auditLog.length;
+        const skipped =
+          incoming.releases.length +
+          incoming.assessments.length +
+          incoming.auditLog.length -
+          (addedRel + addedCc + addedLog);
+        releases = rel.unique;
+        assessments = cc.unique;
+        auditLog = [...log.unique].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+        summary = `Merged ${addedRel} releases, ${addedCc} assessments, and ${addedLog} audit events (${skipped} duplicates skipped).`;
+      }
+
+      const logEntry = buildAuditEvent(
+        'System',
+        'BACKUP',
+        mode === 'replace' ? 'Restored Backup' : 'Merged Backup',
+        current.currentUser,
+        summary,
+        auditLog.map((e) => e.id),
+      );
+      const nextState: AppState = {
+        releases,
+        assessments,
+        auditLog: [logEntry, ...auditLog],
+        currentUser: mode === 'replace' ? incoming.currentUser : current.currentUser,
+      };
+      stateRef.current = nextState;
+      persistNow(nextState);
+      setState(nextState);
+      return { ok: true, summary };
+    },
+    [persistNow],
+  );
+
   return {
     state,
     storageWarning,
@@ -567,5 +716,7 @@ export function useAppState() {
     deleteChecklistItem,
     deleteAssessment,
     resetDemoData,
+    exportBackup,
+    importBackup,
   };
 }
