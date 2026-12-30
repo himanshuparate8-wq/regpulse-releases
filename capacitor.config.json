@@ -1,0 +1,8 @@
+{
+  "appId": "com.regpulse.app",
+  "appName": "RegPulse",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}

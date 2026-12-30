@@ -1,0 +1,8 @@
+{
+  "name": "RegPulse",
+  "description": "Regulatory release tracking, impact triage, and structured Change Control Assessment workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
